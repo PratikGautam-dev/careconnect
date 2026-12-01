@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { portalFetch } from "@/lib/portalAuth";
 import type { Patient } from "@/hooks/usePatients";
 
@@ -65,6 +65,14 @@ export function useMessages(ready: boolean) {
     queryKey: ["portal-handoffs", filter, dateFilter],
     enabled: ready,
     retry: false,
+    // Switching the Open/Resolved/Errored/All tab (or the date filter)
+    // changes this queryKey, which would otherwise drop `handoffs` back to
+    // undefined for a moment -- page.tsx's own `!handoffs` guard treats
+    // that as "still loading" and swaps the ENTIRE 3-column layout
+    // (including the Patients/Doctors/Staff tabs and search box above the
+    // list, not just the list itself) for a skeleton. Keeping the previous
+    // tab's data on screen until the new one arrives avoids that flash.
+    placeholderData: keepPreviousData,
     refetchInterval: ready ? POLL_INTERVAL_MS : false,
     queryFn: async () => {
       const active = FILTERS.find((f) => f.key === filter) ?? FILTERS[0];

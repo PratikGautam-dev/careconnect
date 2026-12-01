@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Search, Trash2, Users, UserPlus, UserRound, UserRoundCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -27,6 +28,7 @@ const PATIENT_STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]
 const GENDER_OPTIONS = Object.entries(GENDER_LABELS).map(([value, label]) => ({ value, label }));
 
 export default function PortalPatientsPage() {
+  const router = useRouter();
   const { hospital, ready } = usePortalGuard();
   const departments = useDepartments(ready);
   const [patientsFilters, setPatientsFilters] = useState(EMPTY_PATIENTS_FILTERS);
@@ -52,18 +54,14 @@ export default function PortalPatientsPage() {
     stats,
   } = usePatients(ready, patientsFilters, patientsPageSize);
 
-  const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
 
-  const selectedPatient: Patient | null =
-    (patients ?? []).find((p) => p.id === selectedPatientId) || (patients ?? [])[0] || null;
-  // const selectedIndex = selectedPatient
-  //   ? (patients ?? []).findIndex((p) => p.id === selectedPatient.id)
-  //   : 0;
-
-  function selectPatient(p: Patient) {
-    setSelectedPatientId(p.id);
-  }
+  // Rows navigate straight to the patient's own detail page now (below) --
+  // nothing selects a row in place anymore, so this just prefills a New
+  // Booking dialog with whichever patient happens to be first on the
+  // current page (same fallback this already had before row-click
+  // navigation existed).
+  const selectedPatient: Patient | null = (patients ?? [])[0] || null;
 
   const columns = useMemo(
     () =>
@@ -156,7 +154,7 @@ export default function PortalPatientsPage() {
               columns={columns}
               data={patients ?? []}
               getRowId={(p) => String(p.id)}
-              onRowClick={selectPatient}
+              onRowClick={(p) => router.push(`/portal/patients/${p.id}`)}
               // rowClassName={(p) => (p.id === selectedPatient?.id ? "bg-brand-50" : "")}
               // enableColumnVisibility
               tableId="patients"

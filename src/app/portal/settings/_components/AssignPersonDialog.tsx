@@ -25,7 +25,7 @@ type Props = {
   onAssign: (personId: string) => void;
 };
 
-/** Shared picker for the "Assign Doctor" / "Manage Staff" quick actions --
+/** Shared picker for the "Assign Doctor" / "Assign Staff" quick actions --
  * same plain fixed-overlay modal convention as DepartmentFormDialog/
  * ConfirmDialog. Deliberately generic (a plain {id,label,sublabel} list)
  * since the two callers source people from completely different endpoints
@@ -89,7 +89,13 @@ export function AssignPersonDialog({ open, title, people, saving, onClose, onAss
                   checked={!!p.isAssigned}
                   disabled
                   readOnly
-                  className="accent-brand-600 mt-0.5 h-4 w-4 shrink-0"
+                  // A disabled form control swallows its own click event
+                  // entirely -- it never even bubbles to this row's parent
+                  // <button>, so clicking exactly on the checkbox otherwise
+                  // does nothing at all (not even selecting the row the way
+                  // clicking the label text beside it does). pointer-events-
+                  // none routes that click through to the button instead.
+                  className="accent-brand-600 mt-0.5 h-4 w-4 shrink-0 pointer-events-none"
                   aria-label={p.isAssigned ? "Already assigned" : "Not assigned"}
                 />
                 <span className="flex min-w-0 flex-col items-start">

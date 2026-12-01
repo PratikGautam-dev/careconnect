@@ -66,7 +66,10 @@ export function PaymentCell({ appointment: a }: { appointment: Appointment }) {
         <PermissionGate page="appointments" action="write">
           <Button
             variant="primary"
-            onClick={() => setOpen(true)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(true);
+            }}
             className="px-space-3 h-8 items-center text-[12.5px]"
           >
             <Banknote size={13} /> Mark paid

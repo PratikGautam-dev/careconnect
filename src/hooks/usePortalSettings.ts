@@ -10,11 +10,22 @@ export type Settings = {
   welcome_message_text: string;
   reminder_offsets_hours: string;
   reminder_template_name: string;
+  // "" (unset) uses the backend's own built-in default wording -- see
+  // reminders/scheduler.py's build_reminder_message() for the exact
+  // {{placeholder}} tokens this supports (also shown as a legend next to
+  // the Settings -> Notifications textarea that edits this).
+  reminder_message_template: string;
   // Real on/off switch for WhatsApp appointment reminders (Settings ->
   // Notifications) -- reminder_offsets_hours stays configured either way;
   // turning this off just pauses the cron job's sending for this hospital.
   // Covers both new-consultation and follow-up appointment reminders.
   reminders_enabled: boolean;
+  // Same real on/off switch + "" (unset) = built-in default wording
+  // convention as reminders_enabled/reminder_message_template above, for
+  // the lab-report-ready WhatsApp notification instead -- see portal/
+  // routes/documents.py's upload route for the {{placeholder}} tokens.
+  lab_report_notifications_enabled: boolean;
+  lab_report_message_template: string;
   enabled_features: string[];
   // "Online booking closed" notice, shown when allow_online_appointments is
   // off and today falls inside [booking_closure_from_date,

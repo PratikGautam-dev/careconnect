@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import axios, { isAxiosError } from "axios";
-import { blobErrorToMessage, requestInitToAxiosConfig } from "@/lib/apiClient";
+import { blobErrorToMessage, extractErrorMessage, requestInitToAxiosConfig } from "@/lib/apiClient";
 import { PAGE_CAPABILITY } from "@/lib/hospitalCapabilities";
 import type { PortalHospital } from "@/lib/portalAuth";
 
@@ -201,7 +201,7 @@ export async function staffFetch(path: string, init?: RequestInit): Promise<Fetc
       return {
         ok: false,
         unauthorized: false,
-        error: err.response.data?.error || "Something went wrong.",
+        error: extractErrorMessage(err.response.data) || "Something went wrong.",
         body: err.response.data,
       };
     }
@@ -225,7 +225,7 @@ export async function staffFetch(path: string, init?: RequestInit): Promise<Fetc
       return {
         ok: false,
         unauthorized: false,
-        error: retryErr.response.data?.error || "Something went wrong.",
+        error: extractErrorMessage(retryErr.response.data) || "Something went wrong.",
         body: retryErr.response.data,
       };
     }
