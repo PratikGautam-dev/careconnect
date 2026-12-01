@@ -736,6 +736,13 @@ export default function PatientDetailPage() {
           patientId={patient.id}
           patientName={patient.name || patient.phone}
           onViewBilling={() => setTab("billing")}
+          appointmentOptions={visit_history.map((v) => ({
+            id: v.id,
+            label: `${v.reference_id || `APT-${v.id}`} · ${formatShortDateTime(v.scheduled_at)}${v.doctor_name ? ` · ${v.doctor_name}` : ""}`,
+            doctorId: v.doctor_id,
+            doctorName: v.doctor_name,
+            departmentName: v.department_name,
+          }))}
         />
       )}
 

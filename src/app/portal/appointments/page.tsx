@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CalendarClock,
   CalendarPlus,
@@ -102,6 +103,7 @@ function pctDelta(current: number, previous: number): number | null {
 }
 
 export default function PortalAppointmentsPage() {
+  const router = useRouter();
   const { hospital, ready } = usePortalGuard();
   const canView = usePermission("appointments", "view");
   // Export is an admin-only action in the portal (confirmed with the user)
@@ -463,6 +465,7 @@ export default function PortalAppointmentsPage() {
               columns={columns}
               data={appointments ?? []}
               getRowId={(a) => String(a.id)}
+              onRowClick={(a) => router.push(`/portal/appointments/${a.id}`)}
               isRowExpanded={(a) => cancelPanelId === a.id}
               renderRowDetail={renderRowDetail}
               pagination={{ page, limit: pageSize, total }}

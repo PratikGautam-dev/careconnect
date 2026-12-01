@@ -18,13 +18,24 @@ import { usePermission } from "@/lib/staffAuth";
 import { fetchPrescription, usePharmacyPrescriptions, type Prescription } from "@/hooks/usePharmacyPrescriptions";
 import { useMedicines } from "@/hooks/usePharmacyMedicines";
 import { usePharmacyUnits } from "@/hooks/usePharmacySettings";
-import { NewPrescriptionDialog, type PrescriptionPrefill } from "../../pharmacy/prescriptions/_components/NewPrescriptionDialog";
+import {
+  NewPrescriptionDialog,
+  type AppointmentOption,
+  type PrescriptionPrefill,
+} from "../../pharmacy/prescriptions/_components/NewPrescriptionDialog";
 import { PRESCRIPTION_STATUS_LABELS, PRESCRIPTION_STATUS_TONES } from "../../pharmacy/prescriptions/_components/prescriptions-columns";
 
 type Props = {
   patientId: number;
   patientName: string;
   onViewBilling?: () => void;
+  /** This patient's own appointments, offered as a "which visit was this
+   * written for?" picker in the New Prescription dialog -- without it, a
+   * prescription made from here only links to the patient, never a
+   * specific visit (see appointments/[id]/page.tsx's own Prescription
+   * section for the other half: prescribing from a known, single
+   * appointment, where this picker isn't needed). */
+  appointmentOptions?: AppointmentOption[];
 };
 
 const DISPENSE_STAGE_LABELS: Record<string, string> = {
@@ -40,7 +51,7 @@ const DISPENSE_STAGE_LABELS: Record<string, string> = {
  * workflow stays on the dedicated Dispensing page -- this tab keeps only
  * "Sign & Send to Pharmacy" (draft -> pending), a natural action from the
  * patient's own record. */
-export function PatientPrescriptionsPanel({ patientId, patientName, onViewBilling }: Props) {
+export function PatientPrescriptionsPanel({ patientId, patientName, onViewBilling, appointmentOptions }: Props) {
   const canPrescribe = usePermission("prescriptions", "write");
   const { prescriptions, createPrescription, creating, signPrescription, signing } = usePharmacyPrescriptions(true);
   const { medicines } = useMedicines(true);
@@ -219,6 +230,7 @@ export function PatientPrescriptionsPanel({ patientId, patientName, onViewBillin
         onSubmit={createPrescription}
         submitting={creating}
         prefill={prefill}
+        appointmentOptions={appointmentOptions}
       />
     </>
   );

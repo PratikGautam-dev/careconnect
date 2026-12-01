@@ -1,7 +1,6 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import Link from "next/link";
 import { CalendarCheck, RotateCcw, Video, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { PermissionGate } from "@/components/portal/PermissionGate";
@@ -135,6 +134,7 @@ export function createAppointmentColumns({
             type="checkbox"
             checked={allSelected}
             onChange={(e) => toggleSelectAll(e.target.checked)}
+            onClick={(e) => e.stopPropagation()}
             disabled={deletableCount === 0}
             className="accent-brand-600 h-4 w-4"
             aria-label="Select all deletable appointments"
@@ -150,6 +150,7 @@ export function createAppointmentColumns({
               type="checkbox"
               checked={selected.has(a.id)}
               onChange={(e) => toggleSelected(a.id, e.target.checked)}
+              onClick={(e) => e.stopPropagation()}
               className="accent-brand-600 h-4 w-4"
               aria-label={`Select appointment ${a.reference_id || a.id}`}
             />
@@ -181,7 +182,11 @@ export function createAppointmentColumns({
       header: "Patient",
       cell: ({ row }) => {
         const a = row.original;
-        const content = (
+        // No link here -- the whole row now navigates to this appointment's
+        // own detail page (onRowClick in page.tsx), so the patient cell
+        // can't also be its own link to /portal/patients/[id] (one click
+        // target per row, not two competing ones).
+        return (
           <div className="gap-space-2 flex items-center">
             <span
               className={cn(
@@ -196,20 +201,6 @@ export function createAppointmentColumns({
               {a.patient_name && <p className="text-ink-400 truncate text-[11.5px]">{a.phone}</p>}
             </div>
           </div>
-        );
-        // Opens the same /portal/patients/[id] record patients-cellaction.tsx's
-        // own "View Details" navigates to -- clicking the patient here is
-        // equivalent to looking them up on the Patients page directly.
-        return a.patient_id ? (
-          <Link
-            href={`/portal/patients/${a.patient_id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="hover:opacity-80"
-          >
-            {content}
-          </Link>
-        ) : (
-          content
         );
       },
     },
@@ -294,6 +285,7 @@ export function createAppointmentColumns({
               target="_blank"
               rel="noopener noreferrer"
               variant="primary"
+              onClick={(e) => e.stopPropagation()}
               className="px-space-3 h-8 items-center text-[12.5px]"
             >
               <Video size={13} /> Join

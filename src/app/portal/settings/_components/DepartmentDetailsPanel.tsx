@@ -177,7 +177,7 @@ export function DepartmentDetailsPanel({
             { label: "Edit Department", icon: Pencil, onClick: () => onEdit(department) },
             { label: "Assign Doctor", icon: UserPlus, onClick: () => onAssignDoctor(department) },
             { label: "Manage Timings", icon: Clock, onClick: () => onEdit(department) },
-            { label: "Manage Staff", icon: UserCog, onClick: () => onManageStaff(department) },
+            { label: "Assign Staff", icon: UserCog, onClick: () => onManageStaff(department) },
             {
               label: department.is_active ? "Deactivate Department" : "Activate Department",
               icon: XCircle,

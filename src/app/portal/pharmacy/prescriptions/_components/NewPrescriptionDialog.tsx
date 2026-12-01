@@ -38,6 +38,18 @@ export type PrescriptionPrefill = {
   wardOrOpd?: string;
 };
 
+export type AppointmentOption = {
+  id: number;
+  label: string;
+  // Picking this appointment auto-fills Prescribed By + Ward/OPD below from
+  // that visit's own doctor/department -- rather than making someone look
+  // the doctor up separately after already picking the visit they wrote
+  // from.
+  doctorId?: string | null;
+  doctorName?: string | null;
+  departmentName?: string | null;
+};
+
 type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -50,6 +62,13 @@ type Props = {
   onSubmit: (payload: NewPrescriptionPayload) => Promise<void>;
   submitting: boolean;
   prefill?: PrescriptionPrefill;
+  /** The patient's own appointments, offered as a picker so a prescription
+   * started from the Patient Details page (which has no single appointment
+   * in context, unlike the Appointment Detail page) can still be tied to
+   * the specific visit it was written for, not just the patient. Ignored
+   * when `prefill.appointmentId` is already fixed (the Appointment Detail
+   * page's own call site) -- that case has nothing to pick from. */
+  appointmentOptions?: AppointmentOption[];
 };
 
 /** "+ New Prescription" -- the "Prescription" card layout (info header row
@@ -63,14 +82,36 @@ type Props = {
  * writes. "Save Draft" creates with status="draft"; "Sign & Send to
  * Pharmacy" creates with status="pending" directly (skipping the draft
  * stage in one call rather than create-then-sign in two). */
-export function NewPrescriptionDialog({ open, onOpenChange, medicines, dosageForms, onSubmit, submitting, prefill }: Props) {
+export function NewPrescriptionDialog({
+  open, onOpenChange, medicines, dosageForms, onSubmit, submitting, prefill, appointmentOptions,
+}: Props) {
   const [patientName, setPatientName] = useState(prefill?.patientName || "");
   const [wardOrOpd, setWardOrOpd] = useState(prefill?.wardOrOpd || "");
+  const [appointmentId, setAppointmentId] = useState(prefill?.appointmentId ? String(prefill.appointmentId) : "");
+  // Only actually used when the appointment picker (below) is the one
+  // setting these -- a fixed prefill (Appointment Detail page's call site)
+  // never touches them, it just displays prefill.prescribingDoctorId/
+  // prescribedByName directly instead.
+  const [pickedDoctorId, setPickedDoctorId] = useState<string | null>(null);
+  const [pickedDoctorName, setPickedDoctorName] = useState<string | null>(null);
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [generalAdvice, setGeneralAdvice] = useState("");
   const [followUpDate, setFollowUpDate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [signingSubmit, setSigningSubmit] = useState(false);
+
+  // Offer the picker only when the caller didn't already fix one appointment
+  // (the Appointment Detail page's own call site) -- there, this field just
+  // echoes that fixed value below instead.
+  const showAppointmentPicker = !prefill?.appointmentId && !!appointmentOptions?.length;
+
+  function handlePickAppointment(id: string) {
+    setAppointmentId(id);
+    const option = appointmentOptions?.find((o) => String(o.id) === id);
+    setPickedDoctorId(option?.doctorId || null);
+    setPickedDoctorName(option?.doctorName || null);
+    if (option?.departmentName) setWardOrOpd(option.departmentName);
+  }
 
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
@@ -78,6 +119,9 @@ export function NewPrescriptionDialog({ open, onOpenChange, medicines, dosageFor
     if (open) {
       setPatientName(prefill?.patientName || "");
       setWardOrOpd(prefill?.wardOrOpd || "");
+      setAppointmentId(prefill?.appointmentId ? String(prefill.appointmentId) : "");
+      setPickedDoctorId(null);
+      setPickedDoctorName(null);
       setLines([emptyLine()]);
       setGeneralAdvice("");
       setFollowUpDate("");
@@ -124,8 +168,8 @@ export function NewPrescriptionDialog({ open, onOpenChange, medicines, dosageFor
         follow_up_date: followUpDate || undefined,
         status,
         patient_id: prefill?.patientId,
-        appointment_id: prefill?.appointmentId,
-        prescribing_doctor_id: prefill?.prescribingDoctorId,
+        appointment_id: appointmentId ? Number(appointmentId) : undefined,
+        prescribing_doctor_id: pickedDoctorId || prefill?.prescribingDoctorId || undefined,
       });
       onOpenChange(false);
     } catch {
@@ -135,7 +179,7 @@ export function NewPrescriptionDialog({ open, onOpenChange, medicines, dosageFor
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-4xl">
         <DialogTitle>New Prescription</DialogTitle>
 
         <div className="gap-space-3 mt-space-4 grid grid-cols-2">
@@ -163,12 +207,25 @@ export function NewPrescriptionDialog({ open, onOpenChange, medicines, dosageFor
               <Badge tone="neutral">Draft</Badge>
             </div>
             <div>
-              <p className="text-ink-400">Appointment ID</p>
-              <p className="text-ink-700 font-mono">{prefill?.appointmentReferenceId || (prefill?.appointmentId ? `#${prefill.appointmentId}` : "—")}</p>
+              <p className="text-ink-400">Appointment</p>
+              {showAppointmentPicker ? (
+                <select
+                  value={appointmentId}
+                  onChange={(e) => handlePickAppointment(e.target.value)}
+                  className="border-line bg-card text-ink-900 mt-0.5 h-7 w-full rounded border text-[11.5px]"
+                >
+                  <option value="">Not linked to a visit</option>
+                  {appointmentOptions!.map((o) => (
+                    <option key={o.id} value={o.id}>{o.label}</option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-ink-700 font-mono">{prefill?.appointmentReferenceId || (prefill?.appointmentId ? `#${prefill.appointmentId}` : "—")}</p>
+              )}
             </div>
             <div>
               <p className="text-ink-400">Prescribed by</p>
-              <p className="text-ink-700">{prefill?.prescribedByName || "—"}</p>
+              <p className="text-ink-700">{pickedDoctorName || prefill?.prescribedByName || "—"}</p>
             </div>
             <div>
               <p className="text-ink-400">Created on</p>

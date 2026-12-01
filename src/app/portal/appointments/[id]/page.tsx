@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Banknote, Trash2, Video, Calendar, User, FileText, Tag } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowLeft, Banknote, Trash2, Video, Calendar, User, FileText, Pill, Plus, Tag } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Field } from "@/components/ui/Field";
 import { Textarea } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SkeletonCard } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonCard } from "@/components/ui/Skeleton";
 import { PermissionGate } from "@/components/portal/PermissionGate";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { usePortalGuard } from "@/components/portal/usePortalGuard";
@@ -24,6 +26,9 @@ import {
   useDeleteAppointmentDetail,
   useMarkAppointmentAttendance,
 } from "@/hooks/useAppointmentDetail";
+import { useMedicines } from "@/hooks/usePharmacyMedicines";
+import { fetchPrescription, usePharmacyPrescriptions } from "@/hooks/usePharmacyPrescriptions";
+import { usePharmacyUnits } from "@/hooks/usePharmacySettings";
 import {
   LAB_STATUS_LABELS,
   SOURCE_LABELS,
@@ -31,6 +36,14 @@ import {
   STATUS_STYLES,
 } from "../_components/appointments-columns";
 import { RecordPaymentDialog } from "../_components/RecordPaymentDialog";
+import {
+  NewPrescriptionDialog,
+  type PrescriptionPrefill,
+} from "../../pharmacy/prescriptions/_components/NewPrescriptionDialog";
+import {
+  PRESCRIPTION_STATUS_LABELS,
+  PRESCRIPTION_STATUS_TONES,
+} from "../../pharmacy/prescriptions/_components/prescriptions-columns";
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
   paid: "Paid",
@@ -84,6 +97,56 @@ function Section({
   );
 }
 
+/** One prescription written during this specific appointment -- the list
+ * endpoint doesn't include medicine lines, so each card fetches its own
+ * full detail (there's normally at most one or two prescriptions per
+ * visit, so one fetch per card is simpler than a batched endpoint). */
+function AppointmentPrescriptionCard({ prescriptionId }: { prescriptionId: number }) {
+  const { data: full } = useQuery({
+    queryKey: ["portal-pharmacy-prescription", prescriptionId],
+    queryFn: () => fetchPrescription(prescriptionId),
+  });
+
+  if (!full) {
+    return (
+      <div className="border-line bg-paper p-space-3 space-y-2 rounded-md border">
+        <Skeleton className="h-3 w-32" />
+        <Skeleton className="h-3 w-full" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="border-line bg-paper p-space-3 rounded-md border">
+      <div className="gap-space-2 flex items-center justify-between">
+        <span className="text-brand-700 font-mono text-[12px] font-semibold">RX{full.id}</span>
+        <Badge tone={PRESCRIPTION_STATUS_TONES[full.status]}>
+          {PRESCRIPTION_STATUS_LABELS[full.status]}
+        </Badge>
+      </div>
+      <p className="text-ink-400 mt-space-1 text-[11.5px]">
+        {full.doctor_name ? `${full.doctor_name} · ` : ""}
+        {formatDateTime(full.created_at)}
+      </p>
+      <ul className="mt-space-2 space-y-space-1 text-[12.5px]">
+        {full.items.map((item) => (
+          <li key={item.id} className="text-ink-900">
+            <span className="font-medium">{item.medicine_name}</span>
+            {item.dosage && <span className="text-ink-600"> · {item.dosage}</span>}
+            {item.frequency && <span className="text-ink-600"> · {item.frequency}</span>}
+            {item.duration && <span className="text-ink-600"> · {item.duration}</span>}
+          </li>
+        ))}
+      </ul>
+      {full.general_advice && (
+        <p className="text-ink-600 mt-space-2 text-[12px] whitespace-pre-wrap">
+          {full.general_advice}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function AppointmentDetailPage() {
   const { hospital, ready } = usePortalGuard();
   const params = useParams();
@@ -97,9 +160,18 @@ export default function AppointmentDetailPage() {
   const { deleteAndRedirect, deleting } = useDeleteAppointmentDetail();
   const addVisitNote = useAddVisitNote();
 
+  const { prescriptions, createPrescription, creating } = usePharmacyPrescriptions(ready);
+  const { medicines } = useMedicines(ready);
+  const { units } = usePharmacyUnits(ready);
+  const dosageForms = units.filter((u) => u.kind === "dosage_form");
+  const appointmentPrescriptions = prescriptions.filter(
+    (p) => appointment && p.appointment_id === appointment.id,
+  );
+
   const [noteText, setNoteText] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
   const [recordPaymentTarget, setRecordPaymentTarget] = useState<Appointment | null>(null);
+  const [prescriptionDialogOpen, setPrescriptionDialogOpen] = useState(false);
 
   async function handleAttendance(attended: boolean) {
     try {
@@ -127,6 +199,16 @@ export default function AppointmentDetailPage() {
   }
 
   const isTele = appointment?.appointment_type_id === "tele";
+  const prescriptionPrefill: PrescriptionPrefill | undefined = appointment
+    ? {
+        patientId: appointment.patient_id ?? undefined,
+        patientName: appointment.patient_name || appointment.phone,
+        appointmentId: appointment.id,
+        appointmentReferenceId: appointment.reference_id ?? undefined,
+        prescribingDoctorId: appointment.doctor_id ?? undefined,
+        prescribedByName: appointment.doctor_name ?? undefined,
+      }
+    : undefined;
   const canMarkAttendance =
     appointment &&
     (appointment.status === "booked" ||
@@ -334,6 +416,29 @@ export default function AppointmentDetailPage() {
               </dl>
             </Section>
 
+            {/* Prescription(s) written during this specific visit -- tied
+            to this appointment_id (not just the patient), so they show up
+            here rather than only in the patient's hospital-wide list. */}
+            <Section title="Prescription" icon={Pill}>
+              {appointmentPrescriptions.length > 0 && (
+                <div className="space-y-space-2 mb-space-3">
+                  {appointmentPrescriptions.map((p) => (
+                    <AppointmentPrescriptionCard key={p.id} prescriptionId={p.id} />
+                  ))}
+                </div>
+              )}
+              {appointmentPrescriptions.length === 0 && (
+                <p className="text-hint mb-space-3 text-[12.5px]">
+                  No prescription written for this appointment yet.
+                </p>
+              )}
+              <PermissionGate page="prescriptions" action="write">
+                <Button variant="secondary" onClick={() => setPrescriptionDialogOpen(true)}>
+                  <Plus size={14} /> Create Prescription
+                </Button>
+              </PermissionGate>
+            </Section>
+
             {/* Visit notes -- the longest, most detailed content, last. */}
             <Section title="Visit Notes" icon={FileText}>
               {patient ? (
@@ -389,6 +494,16 @@ export default function AppointmentDetailPage() {
         appointment={recordPaymentTarget}
         onOpenChange={(open) => !open && setRecordPaymentTarget(null)}
         onCollected={refetch}
+      />
+
+      <NewPrescriptionDialog
+        open={prescriptionDialogOpen}
+        onOpenChange={setPrescriptionDialogOpen}
+        medicines={medicines}
+        dosageForms={dosageForms}
+        onSubmit={createPrescription}
+        submitting={creating}
+        prefill={prescriptionPrefill}
       />
     </PortalShell>
   );
