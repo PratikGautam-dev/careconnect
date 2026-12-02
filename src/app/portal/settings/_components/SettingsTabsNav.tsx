@@ -10,7 +10,8 @@ export type SettingsTabKey =
   | "procedures"
   | "notifications"
   | "attendance"
-  | "plan";
+  | "plan"
+  | "pharmacy";
 
 export type SettingsTabDef = { key: SettingsTabKey; label: string; icon: LucideIcon };
 

@@ -34,6 +34,13 @@ export function AddStockDialog({ open, onOpenChange, medicines, suppliers, onSub
     }
   }
 
+  // Quantity below is always a plain integer -- what it actually counts
+  // (strip/bottle/vial/...) is a per-medicine setting from Manage
+  // Medicines, not something this dialog asks for, so it's easy to lose
+  // track of while typing. Surfaced as a hint the moment a medicine's
+  // picked, from that same medicine's own catalog entry.
+  const selectedUnit = medicines.find((m) => String(m.id) === form.medicine_id)?.unit;
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.medicine_id) return setError("Choose a medicine.");
@@ -80,7 +87,11 @@ export function AddStockDialog({ open, onOpenChange, medicines, suppliers, onSub
             </Field>
           </div>
           <div className="gap-space-3 grid grid-cols-2">
-            <Field label="Quantity" required>
+            <Field
+              label="Quantity"
+              required
+              hint={selectedUnit ? `In ${selectedUnit}` : undefined}
+            >
               <Input type="number" min="1" step="1" value={form.quantity} onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))} />
             </Field>
             <Field label="Cost Price (₹)">

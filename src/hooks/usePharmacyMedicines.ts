@@ -11,6 +11,11 @@ export type Medicine = {
   unit: string;
   unit_price: number | null;
   reorder_level: number;
+  // null means "use this hospital's Settings > Pharmacy > Pricing & Taxes
+  // default_tax_percent" -- GST on pharma isn't one flat rate (most
+  // formulations 12%, several life-saving drugs/vaccines 5% or exempt), so
+  // a medicine can override it here; most can just leave it unset.
+  gst_percent: number | null;
   is_active: boolean;
   quantity_on_hand: number;
   nearest_expiry_date: string | null;
@@ -24,6 +29,9 @@ export type MedicineForm = {
   unit: string;
   unit_price: string;
   reorder_level: string;
+  // "" means null (use the hospital default at billing time) -- see
+  // Medicine.gst_percent's own comment above.
+  gst_percent: string;
 };
 
 export type MedicineBatch = {
@@ -69,6 +77,7 @@ export function useMedicines(ready: boolean) {
       unit: form.unit.trim() || "unit",
       unit_price: form.unit_price ? Number(form.unit_price) : null,
       reorder_level: form.reorder_level ? Number(form.reorder_level) : 10,
+      gst_percent: form.gst_percent ? Number(form.gst_percent) : null,
     };
   }
 
@@ -138,9 +147,23 @@ export function useMedicines(ready: boolean) {
   };
 }
 
-export function emptyMedicineForm(): MedicineForm {
+export function emptyMedicineForm(defaultReorderLevel: number = 10): MedicineForm {
   // unit starts blank (a real "Choose..." in the dropdown), not a
   // hardcoded "unit" default -- the backend still falls back to "unit"
   // server-side if this is left empty (portal_create_medicine).
-  return { name: "", generic_name: "", category: "", manufacturer: "", unit: "", unit_price: "", reorder_level: "10" };
+  // reorder_level pre-fills from this hospital's own Settings > Pharmacy >
+  // Alerts & Thresholds "Default Reorder Level" (passed in by the caller) --
+  // it has to be a real value here, not left blank for the backend's own
+  // fallback to catch, since a caller that already fetched the setting
+  // would otherwise show a stale "10" the user could easily submit as-is.
+  return {
+    name: "", generic_name: "", category: "", manufacturer: "", unit: "", unit_price: "",
+    reorder_level: String(defaultReorderLevel),
+    // Left blank, not pre-filled with the hospital's current default_tax_
+    // percent -- blank/null is the BETTER default here (see Medicine.
+    // gst_percent's own comment): it keeps tracking the hospital's rate if
+    // that ever changes, rather than freezing in today's value the moment
+    // this medicine was created.
+    gst_percent: "",
+  };
 }

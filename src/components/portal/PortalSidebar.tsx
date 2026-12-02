@@ -306,7 +306,7 @@ const NAV_ITEMS: {
   },
   {
     key: "pharmacy-reports",
-    label: "Reports & Analytics",
+    label: "Pharmacy Report",
     icon: BarChart3,
     href: "/portal/pharmacy/reports",
     pageKey: "pharmacy",

@@ -11,7 +11,7 @@ import { usePortalGuard } from "@/components/portal/usePortalGuard";
 import { usePermission } from "@/lib/staffAuth";
 import { useMedicines, type Medicine } from "@/hooks/usePharmacyMedicines";
 import { usePharmacyInventory } from "@/hooks/usePharmacyInventory";
-import { usePharmacyCategories, usePharmacyUnits } from "@/hooks/usePharmacySettings";
+import { usePharmacyCategories, usePharmacySettings, usePharmacyUnits } from "@/hooks/usePharmacySettings";
 import { createMedicineColumns } from "./_components/medicines-columns";
 import { MedicineFormDialog } from "./_components/MedicineFormDialog";
 
@@ -25,6 +25,7 @@ export default function MedicinesPage() {
   const { addStock } = usePharmacyInventory(ready);
   const { categories } = usePharmacyCategories(ready);
   const { units } = usePharmacyUnits(ready);
+  const { settings: pharmacySettings } = usePharmacySettings(ready);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingMedicine, setEditingMedicine] = useState<Medicine | null>(null);
@@ -83,6 +84,8 @@ export default function MedicinesPage() {
         medicine={editingMedicine}
         categories={categories}
         units={units}
+        defaultReorderLevel={pharmacySettings?.default_reorder_level}
+        defaultTaxPercent={pharmacySettings?.default_tax_percent}
         submitting={editingMedicine ? updating : creating}
         onSubmit={(form) => (editingMedicine ? updateMedicine(editingMedicine.id, form) : createMedicine(form))}
         onAddInitialStock={(medicineId, stock) =>

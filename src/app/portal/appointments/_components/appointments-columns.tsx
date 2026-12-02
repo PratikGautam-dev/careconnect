@@ -303,6 +303,34 @@ export function createAppointmentColumns({
       cell: ({ row }) => <PaymentCell appointment={row.original} />,
     },
     {
+      id: "consultation_status",
+      header: "Consultation",
+      // Derived, not a real persisted field -- same "attended" status and
+      // payment_status every other column already reads, just combined
+      // into one yes/no read: an attended visit with nothing left owed
+      // reads as "Discharged", one still owing reads as "In Consultation".
+      // Anything not yet attended (or cancelled/no_show/rescheduled) has
+      // no consultation to be in or out of, so it's blank rather than
+      // guessing at either label.
+      cell: ({ row }) => {
+        const a = row.original;
+        if (a.status !== "attended") {
+          return <span className="text-ink-400 text-[12.5px]">—</span>;
+        }
+        const discharged = !a.payment_status || a.payment_status === "paid";
+        return (
+          <span
+            className={cn(
+              "px-space-2 rounded-full py-0.5 text-[11px] font-semibold",
+              discharged ? "bg-success-tint text-success" : "bg-clay-100 text-clay-700",
+            )}
+          >
+            {discharged ? "Discharged" : "In Consultation"}
+          </span>
+        );
+      },
+    },
+    {
       id: "created_at",
       header: "Booked at",
       cell: ({ row }) => {

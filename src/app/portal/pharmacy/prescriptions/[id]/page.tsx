@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Pill } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { PortalShell } from "@/components/portal/PortalShell";
@@ -15,14 +13,13 @@ import { usePortalGuard } from "@/components/portal/usePortalGuard";
 import { formatShortDateTime } from "@/lib/formatDate";
 import { usePermission } from "@/lib/staffAuth";
 import { fetchPrescription, usePharmacyPrescriptions } from "@/hooks/usePharmacyPrescriptions";
-import { toast } from "@/lib/toast";
 import { PRESCRIPTION_STATUS_LABELS, PRESCRIPTION_STATUS_TONES } from "../_components/prescriptions-columns";
 
 export default function PrescriptionDetailPage() {
   const params = useParams<{ id: string }>();
   const { hospital, ready } = usePortalGuard();
   const canWrite = usePermission("pharmacy", "write");
-  const { cancelPrescription, signPrescription, signing, dispense, dispensing } = usePharmacyPrescriptions(false);
+  const { cancelPrescription, signPrescription, signing } = usePharmacyPrescriptions(false);
   const queryClient = useQueryClient();
   const queryKey = ["portal-pharmacy-prescription", params.id];
   const { data: prescription, isLoading: loading } = useQuery({
@@ -31,25 +28,6 @@ export default function PrescriptionDetailPage() {
     retry: false,
     queryFn: () => fetchPrescription(Number(params.id)),
   });
-  const [dispenseQty, setDispenseQty] = useState<Record<number, string>>({});
-  // Pre-fills each item's input with its own full remaining quantity the
-  // moment this prescription's data loads, so clicking "Dispense Medicine"
-  // works immediately for the common "dispense everything" case -- the
-  // "Up to N" placeholder text alone wasn't enough of a cue: staff read it
-  // as the box already holding that amount, typed nothing, and the dispense
-  // call silently found zero quantities to act on. Re-keyed off the
-  // prescription id (not every render) so a staff member's own edits mid-
-  // session are never clobbered by a background refetch.
-  const [prefilledForId, setPrefilledForId] = useState<number | null>(null);
-  if (prescription && prefilledForId !== prescription.id) {
-    const defaults: Record<number, string> = {};
-    for (const item of prescription.items) {
-      const remaining = item.quantity_prescribed - item.quantity_dispensed;
-      if (remaining > 0) defaults[item.id] = String(remaining);
-    }
-    setDispenseQty(defaults);
-    setPrefilledForId(prescription.id);
-  }
 
   function load() {
     queryClient.invalidateQueries({ queryKey });
@@ -57,34 +35,15 @@ export default function PrescriptionDetailPage() {
 
   if (!hospital) return null;
 
+  // Read-only history view -- the actual stock-deducting dispense action
+  // (quantity per item) lives on /portal/pharmacy/dispensing now, the only
+  // place that also tracks dispense_stage (Queued/Dispensing/Ready for
+  // Pickup/Dispensed). This page used to duplicate that quantity-entry
+  // form with no dispense_stage awareness at all, so "Start Dispensing"
+  // landing here looked like the whole point of the Dispensing page's own
+  // workflow panel, when dispensing from here never actually advanced it.
   const active = prescription && (prescription.status === "pending" || prescription.status === "in_progress");
   const cancellable = prescription && (prescription.status === "draft" || active);
-
-  async function handleDispense() {
-    if (!prescription) return;
-    const remainingById = new Map(
-      prescription.items.map((item) => [item.id, item.quantity_prescribed - item.quantity_dispensed]),
-    );
-    const touched = prescription.items.filter((item) => (dispenseQty[item.id] || "").trim());
-    const items = touched
-      .map((item) => ({ prescription_item_id: item.id, quantity: Number(dispenseQty[item.id]) }))
-      .filter((i) => Number.isInteger(i.quantity) && i.quantity > 0 && i.quantity <= (remainingById.get(i.prescription_item_id) ?? 0));
-    if (items.length === 0) {
-      toast.error("Enter at least one quantity to dispense", "Every item's quantity is empty or zero.");
-      return;
-    }
-    if (items.length !== touched.length) {
-      toast.error("Check the quantities entered", "Each one must be a whole number, greater than zero, and not more than what's remaining.");
-      return;
-    }
-    try {
-      await dispense(prescription.id, items);
-      setDispenseQty({});
-      load();
-    } catch {
-      // Error toast already shown by the mutation's onError.
-    }
-  }
 
   return (
     <PortalShell hospital={hospital} active="pharmacy-prescriptions">
@@ -129,29 +88,18 @@ export default function PrescriptionDetailPage() {
           <Card className="p-space-5">
             <p className="text-ink-900 mb-space-3 text-[15px] font-semibold">Items</p>
             <div className="space-y-space-3">
-              {prescription.items.map((item) => {
-                const remaining = item.quantity_prescribed - item.quantity_dispensed;
-                return (
-                  <div key={item.id} className="border-line p-space-3 gap-space-3 flex items-center justify-between rounded-md border">
-                    <div>
-                      <p className="text-ink-900 font-semibold">{item.medicine_name}</p>
-                      <p className="text-hint text-[12px]">
-                        {[item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ") || "No dosage notes"}
-                        {item.dosage_instructions ? ` · ${item.dosage_instructions}` : ""}
-                        {` · Prescribed ${item.quantity_prescribed}, Dispensed ${item.quantity_dispensed}`}
-                      </p>
-                    </div>
-                    {canWrite && active && remaining > 0 && (
-                      <Input
-                        type="number" min="1" max={remaining} step="1" placeholder={`Up to ${remaining}`}
-                        value={dispenseQty[item.id] || ""}
-                        onChange={(e) => setDispenseQty((q) => ({ ...q, [item.id]: e.target.value }))}
-                        className="w-28"
-                      />
-                    )}
+              {prescription.items.map((item) => (
+                <div key={item.id} className="border-line p-space-3 gap-space-3 flex items-center justify-between rounded-md border">
+                  <div>
+                    <p className="text-ink-900 font-semibold">{item.medicine_name}</p>
+                    <p className="text-hint text-[12px]">
+                      {[item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ") || "No dosage notes"}
+                      {item.dosage_instructions ? ` · ${item.dosage_instructions}` : ""}
+                      {` · Prescribed ${item.quantity_prescribed}, Dispensed ${item.quantity_dispensed}`}
+                    </p>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
             {prescription.general_advice && (
               <p className="text-hint mt-space-4 text-[12.5px]">
@@ -177,8 +125,8 @@ export default function PrescriptionDetailPage() {
                   </Button>
                 )}
                 {active && (
-                  <Button disabled={dispensing} onClick={handleDispense}>
-                    {dispensing ? "Dispensing…" : "Dispense Medicine"}
+                  <Button href={`/portal/pharmacy/dispensing?id=${prescription.id}`}>
+                    <Pill size={14} /> Go to Dispensing
                   </Button>
                 )}
                 {cancellable && (

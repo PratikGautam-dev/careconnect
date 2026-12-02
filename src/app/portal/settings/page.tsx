@@ -8,18 +8,21 @@ import {
   Clock,
   CreditCard,
   Network,
+  Pill,
   Settings as SettingsIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { usePortalGuard } from "@/components/portal/usePortalGuard";
+import { usePermission } from "@/lib/staffAuth";
 import { AppointmentsTab } from "./_components/AppointmentsTab";
 import { AttendanceSettingsTab } from "./_components/AttendanceSettingsTab";
 import { BillingTab } from "./_components/BillingTab";
 import { DepartmentsTab } from "./_components/DepartmentsTab";
 import { GeneralSettingsTab } from "./_components/GeneralSettingsTab";
 import { NotificationsTab } from "./_components/NotificationsTab";
+import { PharmacySettingsTab } from "./_components/PharmacySettingsTab";
 import {
   SettingsTabsNav,
   type SettingsTabDef,
@@ -31,6 +34,7 @@ const TABS: SettingsTabDef[] = [
   { key: "appointments", label: "Appointments", icon: CalendarDays },
   { key: "departments", label: "Departments", icon: Network },
   // { key: "procedures", label: "Procedures", icon: Stethoscope },
+  { key: "pharmacy", label: "Pharmacy", icon: Pill },
   { key: "notifications", label: "Notifications", icon: Bell },
   { key: "attendance", label: "Attendance", icon: Clock },
   { key: "plan", label: "Plan", icon: CreditCard },
@@ -41,6 +45,7 @@ const BUILT_TABS: SettingsTabKey[] = [
   "appointments",
   "departments",
   // "procedures",
+  "pharmacy",
   "notifications",
   "attendance",
   "plan",
@@ -87,7 +92,13 @@ function PortalSettingsPageInner() {
   // for the whole top-level Departments tab instead of a card within one.
   const canManageDepartments =
     !hospital || hospital.admin_capabilities?.includes("manage_departments");
-  const visibleTabs = TABS.filter((t) => t.key !== "departments" || canManageDepartments);
+  // Same gate /portal/pharmacy/settings' own standalone hub already uses --
+  // a role with no pharmacy access shouldn't see a "Pharmacy" tab here
+  // either.
+  const canViewPharmacy = usePermission("pharmacy", "view");
+  const visibleTabs = TABS.filter(
+    (t) => (t.key !== "departments" || canManageDepartments) && (t.key !== "pharmacy" || canViewPharmacy),
+  );
 
   return (
     <PortalShell hospital={hospital} active="settings">
@@ -113,6 +124,7 @@ function PortalSettingsPageInner() {
           {tab === "notifications" && <NotificationsTab />}
           {tab === "attendance" && <AttendanceSettingsTab />}
           {tab === "plan" && <BillingTab />}
+          {tab === "pharmacy" && <PharmacySettingsTab />}
           {!BUILT_TABS.includes(tab) && (
             <Card className="p-space-6">
               <p className="text-ink-400 text-center text-[13px]">

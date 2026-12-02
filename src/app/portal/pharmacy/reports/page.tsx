@@ -40,7 +40,7 @@ export default function PharmacyReportsPage() {
   return (
     <PortalShell hospital={hospital} active="pharmacy-reports">
       <PageHeader
-        title="Reports & Analytics"
+        title="Pharmacy Report"
         description="Explore pharmacy performance, sales, stock, and procurement insights."
         actions={
           <select

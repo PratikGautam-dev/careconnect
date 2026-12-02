@@ -102,6 +102,13 @@ const PAGE_LABEL: Record<string, string> = {
   raise_ticket: "Support",
 };
 
+// The "Pharmacist" role only ever needs the two pharmacy page_keys -- the
+// full 27-row PAGE_KEYS list (Doctors, Attendance, Billing, ...) is noise
+// for a role that is never granted any of it. Matched by name so this stays
+// generic rather than hardcoding a role id -- any role literally named
+// "Pharmacist" gets the trimmed list.
+const PHARMACY_ONLY_PAGE_KEYS = ["pharmacy", "pharmacy_billing"];
+
 type RoleFormState = { name: string; description: string; cloneFromRoleId: string };
 const EMPTY_ROLE_FORM: RoleFormState = { name: "", description: "", cloneFromRoleId: "" };
 
@@ -184,6 +191,8 @@ export default function RolesPermissionsPage() {
   const totalPermissionCells = roles.length * PAGE_KEYS.length;
   const activeRoleCount = roles.filter((r) => r.active_staff_count > 0).length;
   const editingRole = roles.find((r) => r.id === editingRoleId) || null;
+  const editingRolePageKeys =
+    editingRole?.name.trim().toLowerCase() === "pharmacist" ? PHARMACY_ONLY_PAGE_KEYS : PAGE_KEYS;
   const manageUsersRole = roles.find((r) => r.id === manageUsersRoleId) || null;
 
   function openAddRole() {
@@ -391,7 +400,7 @@ export default function RolesPermissionsPage() {
                     onToggle: (pageKey, action, next) =>
                       handleToggle(editingRole.id, pageKey, action, next),
                   })}
-                  data={PAGE_KEYS}
+                  data={editingRolePageKeys}
                   getRowId={(pageKey) => pageKey}
                 />
               )}
