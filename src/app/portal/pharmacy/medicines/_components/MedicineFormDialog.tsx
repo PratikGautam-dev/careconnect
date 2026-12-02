@@ -34,6 +34,17 @@ type Props = {
    * caller that doesn't have inventory write access wired up). */
   onAddInitialStock?: (medicineId: number, batch: InitialStock) => Promise<void>;
   submitting: boolean;
+  /** This hospital's Settings > Pharmacy > Alerts & Thresholds "Default
+   * Reorder Level" -- pre-fills a NEW medicine's own Reorder Level field.
+   * Only used for create; editing an existing medicine always shows its
+   * own already-set reorder_level (formFromMedicine) regardless. */
+  defaultReorderLevel?: number;
+  /** This hospital's Settings > Pharmacy > Pricing & Taxes
+   * "default_tax_percent" -- shown only as a hint next to the GST % field
+   * (e.g. "Leave blank to use the hospital default (12%)"), never used to
+   * pre-fill it; blank/null is the medicine's own correct default (see
+   * Medicine.gst_percent's own comment). */
+  defaultTaxPercent?: number;
 };
 
 function formFromMedicine(m: Medicine): MedicineForm {
@@ -45,14 +56,18 @@ function formFromMedicine(m: Medicine): MedicineForm {
     unit: m.unit,
     unit_price: m.unit_price != null ? String(m.unit_price) : "",
     reorder_level: String(m.reorder_level),
+    gst_percent: m.gst_percent != null ? String(m.gst_percent) : "",
   };
 }
 
 /** Add/Edit Medicine -- presentational only, the create/update mutations
  * live in usePharmacyMedicines.ts, same template as every other
  * NewXDialog in this app (form state + submit logic in a paired hook). */
-export function MedicineFormDialog({ open, onOpenChange, medicine, categories, units, onSubmit, onAddInitialStock, submitting }: Props) {
-  const [form, setForm] = useState<MedicineForm>(emptyMedicineForm());
+export function MedicineFormDialog({
+  open, onOpenChange, medicine, categories, units, onSubmit, onAddInitialStock, submitting, defaultReorderLevel,
+  defaultTaxPercent,
+}: Props) {
+  const [form, setForm] = useState<MedicineForm>(emptyMedicineForm(defaultReorderLevel));
   const [stock, setStock] = useState<InitialStock>(emptyInitialStock());
   const [error, setError] = useState<string | null>(null);
   // Resets the form the moment `open` flips true -- a render-phase state
@@ -63,7 +78,7 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, categories, u
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (open) {
-      setForm(medicine ? formFromMedicine(medicine) : emptyMedicineForm());
+      setForm(medicine ? formFromMedicine(medicine) : emptyMedicineForm(defaultReorderLevel));
       setStock(emptyInitialStock());
       setError(null);
     }
@@ -97,6 +112,9 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, categories, u
     }
     if (form.reorder_level && (!Number.isInteger(Number(form.reorder_level)) || Number(form.reorder_level) < 0)) {
       return setError("Reorder level must be a non-negative whole number.");
+    }
+    if (form.gst_percent && (!Number.isFinite(Number(form.gst_percent)) || Number(form.gst_percent) < 0 || Number(form.gst_percent) > 100)) {
+      return setError("GST % must be between 0 and 100.");
     }
     if (showInitialStock && stockTouched) {
       if (!stock.batch_number.trim()) return setError("A batch number is required for the initial stock.");
@@ -148,7 +166,7 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, categories, u
               <Input value={form.manufacturer} onChange={(e) => setForm((f) => ({ ...f, manufacturer: e.target.value }))} />
             </Field>
           </div>
-          <div className="gap-space-3 grid grid-cols-3">
+          <div className="gap-space-3 grid grid-cols-2">
             <Field label="Unit" hint={unitNames.length === 0 ? "None configured -- add some in Settings > Units & Dosage." : undefined}>
               <select
                 value={form.unit}
@@ -166,6 +184,20 @@ export function MedicineFormDialog({ open, onOpenChange, medicine, categories, u
             </Field>
             <Field label="Reorder Level">
               <Input type="number" min="0" step="1" value={form.reorder_level} onChange={(e) => setForm((f) => ({ ...f, reorder_level: e.target.value }))} />
+            </Field>
+            <Field
+              label="GST %"
+              hint={
+                defaultTaxPercent != null
+                  ? `Leave blank to use the hospital default (${defaultTaxPercent}%)`
+                  : "Leave blank to use the hospital default"
+              }
+            >
+              <Input
+                type="number" min="0" max="100" step="0.01" placeholder="e.g. 12"
+                value={form.gst_percent}
+                onChange={(e) => setForm((f) => ({ ...f, gst_percent: e.target.value }))}
+              />
             </Field>
           </div>
 

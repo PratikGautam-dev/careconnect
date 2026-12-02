@@ -15,6 +15,7 @@ import { formatShortDateTime } from "@/lib/formatDate";
 import { formatINR } from "@/lib/formatCurrency";
 import { usePermission } from "@/lib/staffAuth";
 import { fetchPharmacySale, usePharmacyBilling } from "@/hooks/usePharmacyBilling";
+import { usePharmacySettings } from "@/hooks/usePharmacySettings";
 import { CollectPaymentDialog } from "../_components/CollectPaymentDialog";
 import { SALE_STATUS_LABELS, SALE_STATUS_TONES } from "../_components/pharmacy-sales-columns";
 
@@ -23,6 +24,9 @@ export default function PharmacySaleDetailPage() {
   const { hospital, ready } = usePortalGuard();
   const canWrite = usePermission("pharmacy_billing", "write");
   const { collectPayment, collecting } = usePharmacyBilling(false);
+  // Settings > Pharmacy > Pharmacy Profile -- first real place that data
+  // actually gets read; it used to be saved and never shown anywhere.
+  const { settings: pharmacySettings } = usePharmacySettings(ready);
   const queryClient = useQueryClient();
   const queryKey = ["portal-pharmacy-sale", params.id];
   const { data: sale, isLoading: loading } = useQuery({
@@ -65,6 +69,25 @@ export default function PharmacySaleDetailPage() {
       {!loading && !sale && <p className="text-hint text-[13px]">No such sale.</p>}
       {sale && (
         <div className="space-y-space-4">
+          {pharmacySettings && (
+            pharmacySettings.profile_branch_name
+            || pharmacySettings.profile_contact_phone
+            || pharmacySettings.profile_contact_email
+            || pharmacySettings.profile_operating_hours
+          ) && (
+            <Card className="p-space-5">
+              <p className="text-ink-900 text-[16px] font-bold">
+                {pharmacySettings.profile_branch_name || hospital.name}
+              </p>
+              <p className="text-hint mt-space-1 text-[12.5px]">
+                {[
+                  pharmacySettings.profile_contact_phone,
+                  pharmacySettings.profile_contact_email,
+                  pharmacySettings.profile_operating_hours,
+                ].filter(Boolean).join(" · ")}
+              </p>
+            </Card>
+          )}
           <Card className="p-space-5">
             <div className="gap-space-4 grid grid-cols-2 sm:grid-cols-4">
               <div>
@@ -104,9 +127,19 @@ export default function PharmacySaleDetailPage() {
                 </div>
               ))}
             </div>
-            <div className="border-line mt-space-3 pt-space-3 flex items-center justify-between border-t">
-              <p className="text-ink-900 font-bold">Total</p>
-              <p className="text-ink-900 font-bold">{formatINR(sale.total_amount)}</p>
+            <div className="border-line mt-space-3 space-y-space-1 pt-space-3 border-t text-[13px]">
+              <div className="flex items-center justify-between">
+                <p className="text-ink-600">Subtotal</p>
+                <p className="text-ink-900">{formatINR(sale.subtotal_amount)}</p>
+              </div>
+              <div className="flex items-center justify-between">
+                <p className="text-ink-600">GST</p>
+                <p className="text-ink-900">{formatINR(sale.tax_amount)}</p>
+              </div>
+              <div className="flex items-center justify-between text-[15px]">
+                <p className="text-ink-900 font-bold">Total</p>
+                <p className="text-ink-900 font-bold">{formatINR(sale.total_amount)}</p>
+              </div>
             </div>
             {canWrite && sale.payment_status === "pending" && (
               <Button onClick={() => setDialogOpen(true)} className="mt-space-4">

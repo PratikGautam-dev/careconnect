@@ -10,17 +10,16 @@ export type PharmacySettingsData = {
   default_tax_percent: number;
   near_expiry_days: number;
   low_stock_alerts_enabled: boolean;
-  print_show_logo: boolean;
-  print_footer_text: string | null;
-  print_format: string;
+  // Pre-fills a NEW medicine's Reorder Level field (Medicine Master)
+  // instead of a hardcoded 10 -- never touches an existing medicine's own
+  // reorder_level, which is still the only thing "low stock" is computed
+  // from.
+  default_reorder_level: number;
   sale_number_prefix: string;
   prescription_number_prefix: string;
   sales_return_number_prefix: string;
   purchase_return_number_prefix: string;
   adjustment_number_prefix: string;
-  integration_emr_enabled: boolean;
-  integration_billing_enabled: boolean;
-  integration_finance_enabled: boolean;
   updated_at: string;
 };
 

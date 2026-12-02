@@ -13,6 +13,7 @@ import { DataTable } from "@/components/ui/DataTable";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { PortalShell } from "@/components/portal/PortalShell";
+import { QuickActions } from "@/components/portal/QuickActions";
 import { StatTile } from "@/components/portal/StatTile";
 import { StatTileGrid } from "@/components/portal/StatTileGrid";
 import { usePortalGuard } from "@/components/portal/usePortalGuard";
@@ -194,6 +195,15 @@ export default function PrescriptionsPage() {
                 { id: "actions", header: "Actions", enableHiding: false, cell: ({ row }: { row: { original: Prescription } }) => {
                   const p = row.original;
                   const label = p.status === "pending" ? "Dispense" : p.status === "in_progress" ? "Continue" : "View";
+                  // Dispense/Continue take you INTO the actual 4-step
+                  // dispensing workflow (Queued -> Dispensing -> Ready for
+                  // Pickup -> Dispensed) on the dedicated Dispensing page,
+                  // with this prescription pre-selected via ?id= -- not the
+                  // read-only prescription detail page, which only View
+                  // (completed/cancelled, nothing left to dispense) opens.
+                  const destination = label === "View"
+                    ? `/portal/pharmacy/prescriptions/${p.id}`
+                    : `/portal/pharmacy/dispensing?id=${p.id}`;
                   const cancellable = p.status === "pending" || p.status === "in_progress";
                   return (
                     <div onClick={(e) => e.stopPropagation()}>
@@ -204,7 +214,7 @@ export default function PrescriptionsPage() {
                         <DropdownMenuContent>
                           <DropdownMenuGroup>
                             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => router.push(`/portal/pharmacy/prescriptions/${p.id}`)}>
+                            <DropdownMenuItem onClick={() => router.push(destination)}>
                               <Eye size={14} /> {label}
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => window.print()}>
@@ -279,7 +289,7 @@ export default function PrescriptionsPage() {
                 </div>
               )}
               {canWrite && active && (
-                <Button href={`/portal/pharmacy/prescriptions/${selected.id}`} className="mt-space-4 w-full">
+                <Button href={`/portal/pharmacy/dispensing?id=${selected.id}`} className="mt-space-4 w-full">
                   <Pill size={14} /> Start Dispensing
                 </Button>
               )}
@@ -291,25 +301,16 @@ export default function PrescriptionsPage() {
             </Card>
           )}
 
-          <Card className="p-space-4">
-            <h3 className="text-label mb-space-3 text-ink-900 font-bold">Quick Actions</h3>
-            <div className="gap-space-2 grid grid-cols-2">
-              {canWrite && (
-                <Button size="md" variant="secondary" onClick={() => setDialogOpen(true)}>
-                  <Plus size={14} /> New Prescription
-                </Button>
-              )}
-              <Button size="md" variant="secondary" onClick={() => window.print()}>
-                <Printer size={14} /> Print Prescription
-              </Button>
-              <Button size="md" variant="secondary" href="/portal/pharmacy/returns">
-                <RotateCcw size={14} /> Process Return
-              </Button>
-              <Button size="md" variant="secondary" href="/portal/pharmacy/inventory">
-                <Boxes size={14} /> Check Inventory
-              </Button>
-            </div>
-          </Card>
+          <QuickActions
+            columns={2}
+            size="sm"
+            actions={[
+              ...(canWrite ? [{ label: "New Prescription", icon: Plus, onClick: () => setDialogOpen(true) }] : []),
+              { label: "Print Prescription", icon: Printer, onClick: () => window.print() },
+              { label: "Process Return", icon: RotateCcw, href: "/portal/pharmacy/returns" },
+              { label: "Check Inventory", icon: Boxes, href: "/portal/pharmacy/inventory" },
+            ]}
+          />
         </div>
       </div>
 
